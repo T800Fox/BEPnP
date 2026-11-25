@@ -1,0 +1,6 @@
+add_executable(demo_read_stereo demo_read_stereo.cpp)
+target_link_libraries(demo_read_stereo PRIVATE bepnp bepnp_warnings)
+
+target_link_libraries(demo_read_stereo PRIVATE bepnp_adapter)
+target_compile_definitions(demo_read_stereo PRIVATE BEPNP_WITH_OPENGV)
+
