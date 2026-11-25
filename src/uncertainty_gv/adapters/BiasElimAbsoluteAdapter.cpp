@@ -1,4 +1,4 @@
-#include "bepnp/adapter/bias_elim_absolute_adapter.hpp"
+#include "bepnp/uncertainty_gv/adapters/BiasElimAbsoluteAdapter.hpp"
 
 #include <stdexcept>
 #include <string>
