@@ -8,12 +8,12 @@
 
 namespace {
 
-bepnp::StereoFrame makeKf(int frame_id, int n) {
+bepnp::StereoFrame makeKf(int frameId, int n) {
   bepnp::StereoFrame kf;
-  kf.frame_id = frame_id;
-  kf.left_pts.setZero(2, n);
-  kf.right_pts.setZero(2, n);
-  kf.point_ids.assign(static_cast<std::size_t>(n), 0);
+  kf.frameId = frameId;
+  kf.leftPts.setZero(2, n);
+  kf.rightPts.setZero(2, n);
+  kf.pointIds.assign(static_cast<std::size_t>(n), 0);
   return kf;
 }
 

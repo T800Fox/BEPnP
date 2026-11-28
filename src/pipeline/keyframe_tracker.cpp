@@ -7,7 +7,7 @@ namespace bepnp {
 KeyframeTracker::KeyframeTracker(const std::vector<StereoFrame>& keyframes)
     : keyframes_(&keyframes) {
   for (const StereoFrame& kf : keyframes) {
-    frame_ids_.insert(kf.frame_id);
+    frame_ids_.insert(kf.frameId);
   }
 }
 

@@ -42,22 +42,22 @@ std::vector<LandmarkId> parse_ids(const std::string& line) {
   return out;
 }
 
-StereoFrame make_frame(int frame_id, const std::vector<double>& lu,
+StereoFrame make_frame(int frameId, const std::vector<double>& lu,
                        const std::vector<double>& lv,
                        const std::vector<double>& ru,
                        const std::vector<double>& rv,
                        const std::vector<LandmarkId>& ids) {
   const auto n = static_cast<Eigen::Index>(ids.size());
   StereoFrame f;
-  f.frame_id = frame_id;
-  f.point_ids = ids;
-  f.left_pts.resize(2, n);
-  f.right_pts.resize(2, n);
+  f.frameId = frameId;
+  f.pointIds = ids;
+  f.leftPts.resize(2, n);
+  f.rightPts.resize(2, n);
   for (Eigen::Index i = 0; i < n; ++i) {
-    f.left_pts(0, i) = lu[static_cast<std::size_t>(i)];
-    f.left_pts(1, i) = lv[static_cast<std::size_t>(i)];
-    f.right_pts(0, i) = ru[static_cast<std::size_t>(i)];
-    f.right_pts(1, i) = rv[static_cast<std::size_t>(i)];
+    f.leftPts(0, i) = lu[static_cast<std::size_t>(i)];
+    f.leftPts(1, i) = lv[static_cast<std::size_t>(i)];
+    f.rightPts(0, i) = ru[static_cast<std::size_t>(i)];
+    f.rightPts(1, i) = rv[static_cast<std::size_t>(i)];
   }
   return f;
 }
@@ -83,10 +83,10 @@ std::vector<StereoFrame> read_stereo_matches(const std::string& path) {
       break;
     }
 
-    int frame_id = 0;
+    int frameId = 0;
     {
       std::istringstream ss(l_id);
-      if (!(ss >> frame_id)) {
+      if (!(ss >> frameId)) {
         std::cerr << "[read_stereo_matches] Bad frame-id line: '" << l_id
                   << "'; skipping block.\n";
         continue;
@@ -103,13 +103,13 @@ std::vector<StereoFrame> read_stereo_matches(const std::string& path) {
     if (n == 0 || lu.size() != n || lv.size() != n || ru.size() != n ||
         rv.size() != n) {
       std::cerr << "[read_stereo_matches] Inconsistent lengths in frame "
-                << frame_id << " (lu=" << lu.size() << " lv=" << lv.size()
+                << frameId << " (lu=" << lu.size() << " lv=" << lv.size()
                 << " ru=" << ru.size() << " rv=" << rv.size() << " ids=" << n
                 << "); skipping block.\n";
       continue;
     }
 
-    frames.push_back(make_frame(frame_id, lu, lv, ru, rv, ids));
+    frames.push_back(make_frame(frameId, lu, lv, ru, rv, ids));
   }
 
   if (frames.empty()) {

@@ -2,9 +2,10 @@
 add_library(bepnp
   io/calibration.cpp
   io/stereo_matches_reader.cpp
+  io/pnp_stream_reader.cpp
   pipeline/keyframe_tracker.cpp
   uncertainty_gv/adapters/BiasElimAbsoluteAdapter.cpp
-  uncertainty_gv/adapters/NoisyStereoRelativeAdapter.cpp
+  uncertainty_gv/adapters/NoisyStereoCentralRelativeAdapter.cpp
   uncertainty_gv/BiasElimAbsolutePoseProblem.cpp
   uncertainty_gv/NoisyStereoTriangulation.cpp)
 
