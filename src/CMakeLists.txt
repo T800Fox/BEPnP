@@ -1,5 +1,7 @@
 
 add_library(bepnp
+  core/frame.cpp
+  core/stereo_frame.cpp
   io/calibration.cpp
   io/stereo_matches_reader.cpp
   io/pnp_stream_reader.cpp
