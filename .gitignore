@@ -1,1 +1,4 @@
 build/
+kitti_data/ov2_bundles/02_gray/*
+kitti_data/ov2_bundles/06_gray/*
+kitti_data/ov2_bundles/07_gray/*
