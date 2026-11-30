@@ -20,9 +20,13 @@ namespace bepnp
 //   line 7: landmark ids   -- N integers
 //   line 8: outlier flags  -- N integers (0/1)
 //
-// There is no per-block frame id; frames are positional, so the i-th block is
-// assigned frame_id = i (0-based), matching the keyframe anchors in the
-// stereo-matches file. A block whose rows are not all the same length is
+// There is no per-block frame id; frames are positional. The i-th block
+// (0-based) is KITTI frame i + 1 -- OV2SLAM initialises on frame 0 and dumps
+// tracking from frame 1 -- so it is assigned frame_id = i + 1, on the same
+// scale as the keyframe anchors in the stereo-matches file and the KITTI
+// ground-truth rows. This matches run_kitti_currentfeature.m, where block
+// frame_idx (1-based) is compared against keyframe frame_id and paired with
+// gt_poses(:, :, frame_idx + 1). A block whose rows are not all the same length is
 // skipped with a warning on std::cerr (the block index still advances, so
 // later frame_ids stay aligned with the stream).
 //

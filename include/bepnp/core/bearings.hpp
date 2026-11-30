@@ -41,4 +41,19 @@ struct StereoTrackBearings {
     bool empty() const { return pointIds.empty(); }
 };
 
+/// @brief Bearing vector to normalisedm point on image plane
+/// @paragraph A bearing is f = n / ||n|| with n = K^-1 [u v 1]^T = [x y 1]^T 
+///            Rescaling f so its z component is 1 gives n back exactly
+inline Vec3 toNormalised(const opengv::bearingVector_t& bearing) {
+    const double z = bearing.z();
+
+    constexpr double kMinZ = 1e-12;
+    if (!(z > kMinZ) || !bearing.allFinite()) {
+        throw std::domain_error(
+            "bepnp::toNormalised: bearing has no image-plane intersection "
+            "(z = " + std::to_string(z) + ")");
+    }
+    return Vec3(bearing.x() / z, bearing.y() / z, 1.0);
 }
+
+} // namespace bepnp

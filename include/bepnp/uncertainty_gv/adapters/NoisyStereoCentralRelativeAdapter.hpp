@@ -1,9 +1,12 @@
 #pragma once
 
 #include <cstddef> 
+#include <string>
 
 #include <opengv/relative_pose/RelativeAdapterBase.hpp>
 #include <opengv/types.hpp>
+
+#include "bepnp/core/bearings.hpp"
 
 namespace bepnp
 {
@@ -50,6 +53,7 @@ class NoisyStereoCentralRelativeAdapter : public opengv::relative_pose::Relative
         // bearings for left currentframe
         opengv::bearingVector_t getBearingVector3(std::size_t index) const;
         // bepnp lit. does triangulation in normalised image coords
+        // Forwards to bepnp::toNormalised (core/bearings.hpp).
         static Eigen::Vector3d toNormalised(const opengv::bearingVector_t& bearing);
 
     protected:

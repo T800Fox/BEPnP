@@ -10,7 +10,8 @@ add_executable(bepnp_tests
   test_stereo_matches_reader.cpp
   test_keyframe_tracker.cpp
   test_bearing_vectors.cpp
-  test_calibration.cpp)
+  test_calibration.cpp
+  test_bias_elim_pnp.cpp)
 
 target_link_libraries(bepnp_tests
   PRIVATE bepnp GTest::gtest_main bepnp_warnings)

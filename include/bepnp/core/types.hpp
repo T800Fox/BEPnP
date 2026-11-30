@@ -19,4 +19,12 @@ using Matrix2Xd = Eigen::Matrix<double, 2, Eigen::Dynamic>;
 /// 3 x N stack of 3D points / bearings, columns are (x; y; z).
 using Matrix3Xd = Eigen::Matrix<double, 3, Eigen::Dynamic>;
 
+/// 3 x 3 covariance of a 3D point
+/// (point_t / points_t) so it sits naturally next to opengv types.
+using covariance_t = Mat3;
+/// Index-aligned list of point covariances: covariances[i] belongs to the
+/// i-th point of whatever container it travels with.
+using covariances_t =
+    std::vector<covariance_t, Eigen::aligned_allocator<covariance_t>>;
+
 }  // namespace bepnp

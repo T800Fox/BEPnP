@@ -86,7 +86,8 @@ std::vector<Frame> read_pnp_stream(const std::string& path) {
 
       const auto cols = static_cast<Eigen::Index>(n);
       Frame f;
-      f.frameId = block;
+      // Block i is KITTI frame i + 1 (see pnp_stream_reader.hpp).
+      f.frameId = block + 1;
       f.imagePts.resize(2, cols);
       f.worldPts.resize(3, cols);
       f.scales.resize(n);

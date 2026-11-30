@@ -27,9 +27,9 @@ NoisyStereoCentralRelativeAdapter::~NoisyStereoCentralRelativeAdapter() =
 Eigen::Vector3d NoisyStereoCentralRelativeAdapter::toNormalised(
     const opengv::bearingVector_t& bearing
 ) {
-
-    throw std::logic_error("STUB: toNormalised");
-
+  // Kept for existing callers; the helper now lives in core/bearings.hpp so
+  // the absolute-pose code can use it without depending on this adapter.
+  return bepnp::toNormalised(bearing);
 }
 
 
