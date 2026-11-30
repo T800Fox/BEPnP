@@ -111,7 +111,7 @@ BiasElimPoseResult BiasElimAbsolutePoseProblem::solve(
         Row11 a2 = Row11::Zero();
         a2.segment<3>(kR3) = -wi * z[i].y() * Pc.transpose();
         a2.segment<3>(kR2) = wi * P[i].transpose();
-        a2(kTx) = wi;
+        a2(kTy) = wi;
 
         ATA.noalias() += a1.transpose() * a1 + a2.transpose() * a2;
         ATb.noalias() += a1.transpose() * (wi * z[i].x()) +

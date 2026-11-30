@@ -1,10 +1,13 @@
-
 add_library(bepnp
   core/frame.cpp
   core/stereo_frame.cpp
   io/calibration.cpp
   io/stereo_matches_reader.cpp
   io/pnp_stream_reader.cpp
+  io/sequence_folder.cpp
+  eval/trajectory_metrics.cpp
+  ba/EpipolarBundleAdjustment.cpp
+  pipeline/odometry_trajectory.cpp
   pipeline/keyframe_tracker.cpp
   uncertainty_gv/adapters/BiasElimAbsoluteAdapter.cpp
   uncertainty_gv/adapters/NoisyStereoCentralRelativeAdapter.cpp

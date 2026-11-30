@@ -16,6 +16,7 @@ endif()
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(BEPNP_BUILD_TESTS "Build unit tests" ON)
+option(BEPNP_BUILD_VIEWER "Build the live ImPlot performance viewer" ON)
 option(BEPNP_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 set(BEPNP_OPENGV_PROVIDER "submodule" CACHE STRING "OpenGV source: submodule | system")
 set(BEPNP_OPENGV_DIR "${CMAKE_CURRENT_SOURCE_DIR}/extern/opengv"
@@ -37,7 +38,19 @@ if(BEPNP_OPENGV_PROVIDER STREQUAL "submodule")
   endif()
   set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
   set(BUILD_PYTHON OFF CACHE BOOL "" FORCE)
+  # OpenGV still declares cmake_minimum_required(VERSION 2.8...), which makes
+  # recent CMake print a deprecation warning. It is harmless; hide it for this
+  # subdirectory only (and let CMake >= 3.31 accept the old minimum).
+  set(_bepnp_warn_deprecated "${CMAKE_WARN_DEPRECATED}")
+  set(CMAKE_WARN_DEPRECATED OFF CACHE BOOL "" FORCE)
+  set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
   add_subdirectory(${BEPNP_OPENGV_DIR} ${CMAKE_BINARY_DIR}/extern/opengv EXCLUDE_FROM_ALL)
+  if(_bepnp_warn_deprecated STREQUAL "")
+    unset(CMAKE_WARN_DEPRECATED CACHE)
+  else()
+    set(CMAKE_WARN_DEPRECATED "${_bepnp_warn_deprecated}" CACHE BOOL "" FORCE)
+  endif()
+  unset(CMAKE_POLICY_VERSION_MINIMUM)
 else()
   find_package(opengv CONFIG QUIET)
   if(NOT opengv_FOUND)
@@ -47,6 +60,9 @@ endif()
 
 # ---- Targets -------------------------------------------------------------
 add_subdirectory(src)
+if(BEPNP_BUILD_VIEWER)
+  add_subdirectory(viewer)
+endif()
 add_subdirectory(apps)
 
 if(BEPNP_BUILD_TESTS)
