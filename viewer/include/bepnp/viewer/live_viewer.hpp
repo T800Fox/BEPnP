@@ -45,13 +45,23 @@ struct LivePlotData {
   ErrorSeries estimate;  ///< BEPnP with epipolar-line BA
   ErrorSeries ov2;
 
+  /// BEPnP correspondences per frame (independent of ground truth).
+  /// `tracked`: KF/CF tracks associated for the frame; `used`: those left
+  /// after the depth filter and fed to the solver (0 if the solve failed).
+  struct Correspondences {
+    std::vector<double> frame;
+    std::vector<double> tracked;
+    std::vector<double> used;
+  } correspondences;
+
   Path gt;
   Path estimatePath;
   Path ov2Path;
 };
 
-/// Live 4-panel performance window (ImPlot on GLFW / OpenGL 3):
-///   left column  ATE non-aligned, ATE aligned, RPE  (error vs frame)
+/// Live 5-panel performance window (ImPlot on GLFW / OpenGL 3):
+///   left column  ATE non-aligned, ATE aligned, RPE  (error vs frame),
+///                correspondences per frame (tracked / used by BEPnP)
 ///   right        top-down trajectories
 ///                GT black dashed, OV2 orange solid, BEPnP+BA blue solid.
 /// A checkbox switches between a light and a dark palette; in the dark one

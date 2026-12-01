@@ -268,6 +268,8 @@ class SequenceRun {
     bepnp::KeyframeTracker tracker(keyframes_);
     relInit_.assign(1, Mat4::Identity());
     solved_.assign(1, true);
+    numTracked_.assign(1, 0);
+    numUsed_.assign(1, 0);
 
     if (hasGt()) {
       evalInit_.push(gt_[0], Mat4::Identity());
@@ -284,12 +286,15 @@ class SequenceRun {
       std::string solveInfo;
       Mat4 rel = Mat4::Identity();
       bool ok = false;
+      std::size_t tracked = 0, used = 0;
       const auto it = byId_.find(frameId);
       if (it == byId_.end()) {
         solveInfo = "no tracks in the stream";
       } else {
-        ok = solveFrame(kf, *it->second, rel, solveInfo);
+        ok = solveFrame(kf, *it->second, rel, solveInfo, tracked, used);
       }
+      numTracked_.push_back(tracked);
+      numUsed_.push_back(used);
       relInit_.push_back(rel);
       solved_.push_back(ok);
 
@@ -452,6 +457,11 @@ class SequenceRun {
       s.rmseRpe = m.rpe.rmseTrans;
       return s;
     };
+    for (std::size_t k = 1; k < numUsed_.size(); ++k) {
+      d.correspondences.frame.push_back(static_cast<double>(k));
+      d.correspondences.tracked.push_back(static_cast<double>(numTracked_[k]));
+      d.correspondences.used.push_back(static_cast<double>(numUsed_[k]));
+    }
     if (hasGt()) {
       d.estimate = series(evalBa_);
       if (hasOv2()) d.ov2 = series(evalOv2_);
@@ -464,12 +474,15 @@ class SequenceRun {
   /// BEPnP for one current frame against its keyframe. Returns false (and
   /// leaves `rel` at identity, as MATLAB fills missing frames) on failure.
   bool solveFrame(const bepnp::StereoFrame& kf, const bepnp::Frame& frame,
-                  Mat4& rel, std::string& info) {
+                  Mat4& rel, std::string& info, std::size_t& numTracked,
+                  std::size_t& numUsed) {
     // Id-aligned bearings for the three views, OV2 inliers only. `tb` owns
     // the vectors the adapters reference, so it must outlive them.
     const bepnp::StereoTrackBearings tb =
         bepnp::associateBearings(kf, frame, calib_);
     info = std::to_string(tb.size()) + " pts";
+    numTracked = tb.size();
+    numUsed = 0;
     try {
       const bepnp::NoisyStereoCentralRelativeAdapter noisyStereoAdapter(
           tb.kfLeft, tb.kfRight, tb.cfLeft, calib_.t_l1_r1, calib_.R_l1_r1);
@@ -478,11 +491,13 @@ class SequenceRun {
           bepnp::triangulation::triangulateAllWithCovariance(noisyStereoAdapter);
       const bepnp::triangulation::PointsWithCovariances split =
           bepnp::triangulation::splitPointsAndCovariances(pts);
-      const bepnp::BiasElimAbsoluteAdapter adapter(tb.cfLeft, split.points,
+      bepnp::BiasElimAbsoluteAdapter adapter(tb.cfLeft, split.points,
                                                    split.covariances);
+      adapter.runDepthFilter();
       const bepnp::BiasElimPoseResult r =
           bepnp::BiasElimAbsolutePoseProblem(adapter).solve();
       rel = toHomogeneous(r);
+      numUsed = r.numCorrespondences;
       ++numSolved_;
       std::ostringstream os;
       os << std::fixed << std::setprecision(2) << ", bias "
@@ -572,6 +587,8 @@ class SequenceRun {
 
   PoseList relInit_;          // BEPnP relative poses (KF-relative), by frame
   std::vector<bool> solved_;  // BEPnP succeeded, by frame
+  std::vector<std::size_t> numTracked_;  // associated tracks, by frame
+  std::vector<std::size_t> numUsed_;     // correspondences in the solve, by frame
   bepnp::OdometryTrajectory trajInit_;  // BEPnP only
   bepnp::OdometryTrajectory trajBa_;    // BEPnP + epipolar BA
   ev::TrajectoryEvaluator evalInit_, evalBa_, evalOv2_;

@@ -174,6 +174,20 @@ struct LiveViewer::Impl {
     }
   }
 
+  void drawCorrespondences(float height) {
+    const ImPlotAxisFlags fit = autoFit ? ImPlotAxisFlags_AutoFit : 0;
+    const LivePlotData::Correspondences& c = data.correspondences;
+    if (ImPlot::BeginPlot("Correspondences", ImVec2(-1.0f, height))) {
+      ImPlot::SetupAxes("Frame", "Count", fit, fit);
+      ImPlot::SetupLegend(ImPlotLocation_NorthWest);
+      ImVec4 trackedColor = colors().gt;
+      trackedColor.w = 0.45f;
+      plotSolid("Tracked", c.frame, c.tracked, trackedColor);
+      plotSolid("Used (after depth filter)", c.frame, c.used, colors().est);
+      ImPlot::EndPlot();
+    }
+  }
+
   void drawTrajectories() {
     const ImPlotAxisFlags fit = autoFit ? ImPlotAxisFlags_AutoFit : 0;
     if (ImPlot::BeginPlot("Top Down Trajectories", ImVec2(-1.0f, -1.0f),
@@ -237,7 +251,7 @@ struct LiveViewer::Impl {
     ImGui::Checkbox("Auto-fit axes", &autoFit);
     ImGui::SameLine(0.0f, 30.0f);
     // Restyling mid-frame would mix palettes; applied at the next frame.
-    ImGui::Checkbox("Dark palette", &darkRequested);
+    ImGui::Checkbox("Dark Mode", &darkRequested);
     if (!data.hasGroundTruth) {
       ImGui::TextColored(ImVec4(0.8f, 0.2f, 0.1f, 1.0f),
                          "No ground truth in the sequence folder: errors are "
@@ -256,7 +270,7 @@ struct LiveViewer::Impl {
 
     ImGui::BeginChild("##left", ImVec2(leftW, avail.y));
     {
-      const float h = (ImGui::GetContentRegionAvail().y - 2.0f * spacing) / 3.0f;
+      const float h = (ImGui::GetContentRegionAvail().y - 3.0f * spacing) / 4.0f;
       const ErrorSeries& e = data.estimate;
       const ErrorSeries& o = data.ov2;
       drawErrorPlot("ATE - Non-Aligned", h, e.frame, e.ateRawTrans,
@@ -266,6 +280,7 @@ struct LiveViewer::Impl {
                     o.ateAlignedRotDeg);
       drawErrorPlot("RPE", h, e.rpeFrame, e.rpeTrans, e.rpeRotDeg, o.rpeFrame,
                     o.rpeTrans, o.rpeRotDeg);
+      drawCorrespondences(h);
     }
     ImGui::EndChild();
     ImGui::SameLine();

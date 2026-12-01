@@ -2,8 +2,11 @@
 
 #include <cstddef>
 #include <cassert>
+#include <limits>
 #include <stdexcept>
 #include <string>
+#include <vector>
+#include <numeric>
 
 #include <opengv/absolute_pose/CentralAbsoluteAdapter.hpp>
 #include <opengv/types.hpp>
@@ -53,6 +56,38 @@ class BiasElimAbsoluteAdapter : public opengv::absolute_pose::CentralAbsoluteAda
         // --- Covariance Extension ---
         covariance_t getCovariance(std::size_t index) const;
 
+        // --- Index-mapped accessors (respect an active depth filter) ---
+        opengv::bearingVector_t getBearingVector(std::size_t index) const override;
+        opengv::point_t getPoint(std::size_t index) const override;
+        std::size_t getNumberCorrespondences() const override;
+
+        // --- Depth Filtering ---
+        /// @brief Band-Pass Depth filter on points for correspondences
+        std::size_t runDepthFilter(double minDepth, double maxDepth);
+        // As above, using the stored vals
+        std::size_t runDepthFilter();
+        // Restore all correspondences.
+        void resetDepthFilter();
+        // Debug info
+        double minDepth() const { return _minDepth; }
+        double maxDepth() const { return _maxDepth; }
+        std::size_t getNumberOriginalCorrespondences() const { return _points.size(); }
+
+    private:
+        void requireSameSize(
+            const opengv::bearingVectors_t& bearings,
+            const opengv::points_t& points,
+            const covariances_t covariances
+        );
+
+        std::size_t originalIndex(std::size_t index) const;
+
+        // default values match MATLAB
+        double _minDepth = 0.5;
+        double _maxDepth = 100.0;
+
+        // 
+        std::vector<std::size_t> _active;
 
     protected:
             const covariances_t& _covariances;

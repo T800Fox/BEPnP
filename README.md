@@ -37,8 +37,14 @@ of `print_metrics` in `run_kitti_currentfeature.m`
 (EIV-Initial / EIV-BA / OV2SLAM).
  
  
-
-
-## Differences From CurrentFeatureOdometry's Implementation
-- ...
-- ...
+## Differences From CurrentFeatureOdometry's Pipeline Implementation
+| # | Feature | CurrentFeatureOdometry | BEPnP |
+|---|---------|------------------------|-------|
+| 1 | Only Use Inliers OV2 | ✅ | ✅ | 
+| 2 | Disparity/Depth Band Pass Filter (`0.5m ≤ z ≤ 100.0m`)| ✅ | ✅ |
+| 3 | Run PCA PnP for small sets of points (`N < 40`) | ✅ | ⬜ |
+| 4 | Weight Correspondaces By Depth (`w = 1/z^1.5`) | ✅ | ✅ | 
+| 5 | Correspondace Residual Rejection (`L1 Norm`)| ✅ | ⬜ |
+| 6 | Epipolar Line BA | ✅ | ✅ |
+| 7 | Reject Large BA Refinements (`Δt > 2.0m`) | ⬜ | ✅ |
+| 8 | Covariance-whitened LM refinement | ✅ | ⬜ |
