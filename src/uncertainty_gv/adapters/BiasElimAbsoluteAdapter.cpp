@@ -74,8 +74,9 @@ std::size_t BiasElimAbsoluteAdapter::runDepthFilter(double minDepth, double maxD
     _active.clear();
     _active.reserve(_points.size());
     for (std::size_t i = 0; i < _points.size(); ++i) {
+        const double z = _points[i].z();
         const double d2 = _points[i].squaredNorm();
-        if (d2 >= lo2 && d2 <= hi2) { // NaN will fail both
+        if (d2 >= lo2 && d2 <= hi2 && z > 0.0) {
             _active.push_back(i);
         }
     }
