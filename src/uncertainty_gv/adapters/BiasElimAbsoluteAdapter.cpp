@@ -20,6 +20,7 @@ BiasElimAbsoluteAdapter::BiasElimAbsoluteAdapter(
 ) : CentralAbsoluteAdapter(bearingVectors, points, R),
     _covariances(covariances) {
     requireSameSize(bearingVectors, points, covariances);
+    resetDepthFilter();
 }
 
 BiasElimAbsoluteAdapter::BiasElimAbsoluteAdapter(
@@ -31,6 +32,7 @@ BiasElimAbsoluteAdapter::BiasElimAbsoluteAdapter(
 ) : CentralAbsoluteAdapter(bearingVectors, points, t, R),
     _covariances(covariances) {
     requireSameSize(bearingVectors, points, covariances);
+    resetDepthFilter();
 }
 
 BiasElimAbsoluteAdapter::~BiasElimAbsoluteAdapter() = default;
@@ -58,7 +60,7 @@ void BiasElimAbsoluteAdapter::resetDepthFilter() {
 }
 
 std::size_t BiasElimAbsoluteAdapter::runDepthFilter(double minDepth, double maxDepth) {
-    if (_minDepth < 0.0 || _maxDepth < _minDepth ) {
+    if (minDepth < 0.0 || maxDepth < minDepth) {
         throw std::invalid_argument(
             "BiasEliminAbsoluteAdapter::runDepthFilter: require 0 <= minDepth <= maxDepth (got " +
             std::to_string(minDepth) + ", " + std::to_string(maxDepth) + ")"

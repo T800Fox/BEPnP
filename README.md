@@ -8,13 +8,13 @@ Provably Consistent and Large-Scale Localization'. Converted from MATLAB to C++ 
 ```sh
 git submodule update --init --recursive
 sudo apt install libeigen3-dev
-sudo apt install libglfw3-dev libgl-dev   # live plot window 
+sudo apt install libglfw3-dev libgl-dev   # live plots 
 
 rm -rf build
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
 ctest --test-dir build --output-on-failure
-./build/apps/runSequence kitti_data/ov2_bundles/04_gray
+./build/apps/runSequence kitti_data/ov2_bundles/04_gray --dark
 ```
 
 ## Running The Pipeline
@@ -47,4 +47,28 @@ of `print_metrics` in `run_kitti_currentfeature.m`
 | 5 | Correspondace Residual Rejection (`L1 Norm`)| ✅ | ⬜ |
 | 6 | Epipolar Line BA | ✅ | ✅ |
 | 7 | Reject Large BA Refinements (`Δt > 2.0m`) | ⬜ | ✅ |
-| 8 | Covariance-whitened LM refinement | ✅ | ⬜ |
+| 8 | Covariance-whitened LM refinement | ✅ | ✅ |
+| 9 | Reject Large LM Refinements (`Δt > 1.0m`) | ⬜ | ✅ |
+ 
+## Covariance-Whitened LM Refinement
+`bepnp::absolute_pose::optimize_nonlinear_whitened` (`uncertainty_gv/WhitenedPoseRefinement`)
+ports the "weighted pnp iteration" of `weighted_pose_est_three_views_add_3D_uncertainty11.m`.
+Like `opengv::absolute_pose::optimize_nonlinear`, it starts from the pose held by the adapter:
+ 
+```cpp
+adapter.setR(eiv.R_wc);
+adapter.sett(eiv.t_wc);
+const bepnp::WhitenedLMResult lm =
+    bepnp::absolute_pose::optimize_nonlinear_whitened(adapter /*, indices, options */);
+```
+ 
+- Residual: `d_i = Σ_z,i^(-1/2) (z_i − π(R P_i + t))`, with `Σ_z = J Σ_P Jᵀ` computed once at the
+  BEPnP pose and held fixed (as MATLAB). `WhitenedLMOptions::recomputeWhitening` re-evaluates it.
+- Loss `min(|d|, δ)/δ`, δ = 1e3 (MATLAB `pnpTlsDelta`). The sign of `d` is kept, which gives the
+  same squared cost but a smooth Jacobian.
+- Parameters `[log(R)^∨; t]`, Eigen Levenberg-Marquardt with lsqnonlin's defaults: forward
+  differences with step `√eps·max(|x|, 1)`, `xtol = ftol = 1e-6`, 400 evaluations.
+- Guard (not in MATLAB): if the camera position moves more than `maxTranslationChange` (1 m), or the
+  cost rises, or the whitening or result is invalid, the BEPnP pose is kept and `accepted = false`.
+- Parity: `tests/data/octave/gen_whitened_reference.m` regenerates `tests/data/whitened_reference.inc`
+  from the MATLAB code; the tests check the residuals to 1e-9 and the optimum to 1e-7.

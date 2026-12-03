@@ -12,7 +12,8 @@ add_library(bepnp
   uncertainty_gv/adapters/BiasElimAbsoluteAdapter.cpp
   uncertainty_gv/adapters/NoisyStereoCentralRelativeAdapter.cpp
   uncertainty_gv/BiasElimAbsolutePoseProblem.cpp
-  uncertainty_gv/NoisyStereoTriangulation.cpp)
+  uncertainty_gv/NoisyStereoTriangulation.cpp
+  uncertainty_gv/WhitenedPoseRefinement.cpp)
 
 target_include_directories(bepnp
   PUBLIC ${CMAKE_SOURCE_DIR}/include)

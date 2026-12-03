@@ -7,7 +7,9 @@
 //   for each current frame k:
 //     pair it with its active keyframe, triangulate the shared landmarks with
 //     uncertainty, solve the bias-eliminated PnP for the KF-L -> CF-L pose,
-//     chain it into the trajectory, and update ATE (non-aligned and aligned)
+//     refine it with the covariance-whitened LM iteration (step 8h of
+//     weighted_pose_est_three_views_add_3D_uncertainty11.m), chain it into
+//     the trajectory, and update ATE (non-aligned and aligned)
 //     and RPE against ground truth;
 //     when k is the next keyframe, refine the finished keyframe segment with
 //     the epipolar-line bundle adjustment and overwrite it.
@@ -28,6 +30,10 @@
 //   --no-ba             skip bundle adjustment
 //   --ba-max-step <m>   reject a BA segment if any pose moves more than this
 //                       (default 2 m; 0 accepts every refinement, as MATLAB)
+//   --no-refine         chain the BEPnP pose without the whitened LM refinement
+//   --refine-max-step <m> keep the BEPnP pose if the LM refinement moves it more
+//                       than this (default 1 m; 0 accepts every refinement,
+//                       as MATLAB)
 //   --quiet             one console line per keyframe instead of per frame
 
 #include <algorithm>
@@ -62,6 +68,7 @@
 #include "bepnp/pipeline/odometry_trajectory.hpp"
 #include "bepnp/uncertainty_gv/BiasElimAbsolutePoseProblem.hpp"
 #include "bepnp/uncertainty_gv/NoisyStereoTriangulation.hpp"
+#include "bepnp/uncertainty_gv/WhitenedPoseRefinement.hpp"
 #include "bepnp/uncertainty_gv/adapters/BiasElimAbsoluteAdapter.hpp"
 #include "bepnp/uncertainty_gv/adapters/NoisyStereoCentralRelativeAdapter.hpp"
 
@@ -87,6 +94,8 @@ struct Args {
   std::string csv;
   bool runBa = true;
   double baMaxStep = 2.0;  // m; <= 0 accepts every refinement
+  bool refine = true;         // whitened LM after BEPnP (MATLAB step 8h)
+  double refineMaxStep = 1.0; // m; <= 0 accepts every refinement
   bool quiet = false;
 };
 
@@ -103,6 +112,11 @@ void printUsage(const char* prog) {
       << "  --no-ba             skip the epipolar-line bundle adjustment\n"
       << "  --ba-max-step <m>   reject a BA segment if any pose moves more than\n"
       << "                      this (default 2 m; 0 = accept all, as MATLAB)\n"
+      << "  --no-refine         chain the BEPnP pose without the whitened LM\n"
+      << "                      refinement\n"
+      << "  --refine-max-step <m> keep the BEPnP pose if the LM refinement moves\n"
+      << "                      it more than this (default 1 m; 0 = accept\n"
+      << "                      all, as MATLAB)\n"
       << "  --quiet             print one line per keyframe, not per frame\n";
 }
 
@@ -128,6 +142,10 @@ Args parseArgs(int argc, char** argv) {
       a.csv = value();
     } else if (s == "--ba-max-step") {
       a.baMaxStep = std::stod(value());
+    } else if (s == "--no-refine") {
+      a.refine = false;
+    } else if (s == "--refine-max-step") {
+      a.refineMaxStep = std::stod(value());
     } else if (s == "--no-ba") {
       a.runBa = false;
     } else if (s == "--quiet") {
@@ -153,7 +171,9 @@ Args parseArgs(int argc, char** argv) {
 // ---------------------------------------------------------------------------
 
 /// 4x4 pose of CF-L in KF-L (MATLAB: est_T = [R21', -R21' * t21; 0 0 0 1]).
-Mat4 toHomogeneous(const bepnp::BiasElimPoseResult& r) {
+/// Works for BiasElimPoseResult and WhitenedLMResult.
+template <typename PoseResult>
+Mat4 toHomogeneous(const PoseResult& r) {
   Mat4 T = Mat4::Identity();
   T.topLeftCorner<3, 3>() = r.R_wc;
   T.topRightCorner<3, 1>() = r.t_wc;
@@ -205,6 +225,20 @@ bepnp::EpipolarBAOptions baOptions(const Args& args) {
   return o;
 }
 
+bepnp::WhitenedLMOptions refineOptions(const Args& args) {
+  bepnp::WhitenedLMOptions o;  // MATLAB defaults (pnpTlsDelta 1e3, fixed whitening)
+  o.maxTranslationChange = args.refineMaxStep;
+  return o;
+}
+
+/// "> 2 m" for a positive limit, "check off" otherwise.
+std::string limitText(double limit) {
+  if (limit <= 0.0) return "check off";
+  std::ostringstream os;
+  os << "> " << limit << " m";
+  return os.str();
+}
+
 // ---------------------------------------------------------------------------
 // The run
 // ---------------------------------------------------------------------------
@@ -216,7 +250,8 @@ class SequenceRun {
         calib_(bepnp::kitti_calibration(seq.sequence)),
         keyframes_(bepnp::read_stereo_matches(seq.stereoDataPath)),
         frames_(bepnp::read_pnp_stream(seq.pnpStreamPath)),
-        ba_(calib_, baOptions(args)) {
+        ba_(calib_, baOptions(args)),
+        refineOpts_(refineOptions(args)) {
     for (const bepnp::Frame& f : frames_) {
       byId_.emplace(f.frameId, &f);
       numFrames_ = std::max(numFrames_, static_cast<std::size_t>(f.frameId));
@@ -291,7 +326,7 @@ class SequenceRun {
       if (it == byId_.end()) {
         solveInfo = "no tracks in the stream";
       } else {
-        ok = solveFrame(kf, *it->second, rel, solveInfo, tracked, used);
+        ok = solveFrame(frameId, kf, *it->second, rel, solveInfo, tracked, used);
       }
       numTracked_.push_back(tracked);
       numUsed_.push_back(used);
@@ -334,15 +369,17 @@ class SequenceRun {
   /// Final report, laid out like print_metrics in run_kitti_currentfeature.m.
   void printSummary() const {
     std::cout << "\nframes processed " << processed_ << " / " << numFrames_
-              << ", solved " << numSolved_ << ", skipped " << numFailed_
-              << "; BA segments refined " << numBa_ << ", rejected ("
-              << (ba_.options().maxTranslationChange > 0.0
-                      ? "> " + std::to_string(ba_.options().maxTranslationChange)
-                                   .substr(0, std::to_string(ba_.options().maxTranslationChange).find('.') + 2) + " m"
-                      : std::string("check off"))
-              << ") " << numBaRejected_
-              << ", skipped "
-              << numBaSkipped_ << "\n";
+              << ", solved " << numSolved_ << ", skipped " << numFailed_;
+    if (args_.refine) {
+      std::cout << "; LM refined " << numRefined_ << ", rejected ("
+                << limitText(refineOpts_.maxTranslationChange) << ") "
+                << numRefineRejected_;
+    } else {
+      std::cout << "; LM refinement off";
+    }
+    std::cout << "; BA segments refined " << numBa_ << ", rejected ("
+              << limitText(ba_.options().maxTranslationChange) << ") "
+              << numBaRejected_ << ", skipped " << numBaSkipped_ << "\n";
     if (!hasGt()) {
       return;
     }
@@ -471,11 +508,12 @@ class SequenceRun {
 #endif
 
  private:
-  /// BEPnP for one current frame against its keyframe. Returns false (and
-  /// leaves `rel` at identity, as MATLAB fills missing frames) on failure.
-  bool solveFrame(const bepnp::StereoFrame& kf, const bepnp::Frame& frame,
-                  Mat4& rel, std::string& info, std::size_t& numTracked,
-                  std::size_t& numUsed) {
+  /// BEPnP for one current frame against its keyframe, then the whitened LM
+  /// refinement (MATLAB step 8h). Returns false (and leaves `rel` at identity,
+  /// as MATLAB fills missing frames) on failure.
+  bool solveFrame(int frameId, const bepnp::StereoFrame& kf,
+                  const bepnp::Frame& frame, Mat4& rel, std::string& info,
+                  std::size_t& numTracked, std::size_t& numUsed) {
     // Id-aligned bearings for the three views, OV2 inliers only. `tb` owns
     // the vectors the adapters reference, so it must outlive them.
     const bepnp::StereoTrackBearings tb =
@@ -502,6 +540,28 @@ class SequenceRun {
       std::ostringstream os;
       os << std::fixed << std::setprecision(2) << ", bias "
          << r.biasRatioPercent << "%";
+
+      if (args_.refine) {
+        // OpenGV style: the refinement starts from the pose held by the adapter.
+        // NOTE: uses the same correspondences as the solve; pass the solve's
+        //       indices here once L1 trimming is ported.
+        adapter.setR(r.R_wc);
+        adapter.sett(r.t_wc);
+        const bepnp::WhitenedLMResult lm =
+            bepnp::absolute_pose::optimize_nonlinear_whitened(adapter, refineOpts_);
+        if (lm.accepted) {
+          rel = toHomogeneous(lm);
+          ++numRefined_;
+          os << ", LM " << std::setprecision(3) << lm.translationChange
+             << " m / " << lm.rotationChangeDeg << " deg";
+        } else {
+          // The frame keeps its BEPnP pose. Always reported, even --quiet.
+          ++numRefineRejected_;
+          os << ", LM rejected";
+          std::cout << "  LM frame " << frameId << " rejected: "
+                    << lm.rejectReason << "; keeping the BEPnP pose\n";
+        }
+      }
       info += os.str();
       return true;
     } catch (const std::exception& e) {
@@ -579,6 +639,7 @@ class SequenceRun {
   std::vector<bepnp::Frame> frames_;
   std::unordered_map<int, const bepnp::Frame*> byId_;
   bepnp::EpipolarBundleAdjustment ba_;
+  bepnp::WhitenedLMOptions refineOpts_;
 
   std::size_t numFrames_ = 0;
   std::size_t processed_ = 0;
@@ -594,7 +655,7 @@ class SequenceRun {
   ev::TrajectoryEvaluator evalInit_, evalBa_, evalOv2_;
 
   std::size_t numSolved_ = 0, numFailed_ = 0, numBa_ = 0, numBaSkipped_ = 0,
-              numBaRejected_ = 0;
+              numBaRejected_ = 0, numRefined_ = 0, numRefineRejected_ = 0;
 };
 
 }  // namespace
