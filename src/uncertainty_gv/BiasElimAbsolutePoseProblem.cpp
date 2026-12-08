@@ -157,8 +157,7 @@ BiasElimPoseResult BiasElimAbsolutePoseProblem::solve(
     R_tilde.row(0) = theta.segment<3>(kR1).transpose();
     R_tilde.row(1) = theta.segment<3>(kR2).transpose();
     R_tilde.row(2) = theta.segment<3>(kR3).transpose();
-    Vec3 t_tilde(theta(kTx), theta(kTy),
-                1.0 - theta.segment<3>(kR3).dot(P_bar));
+    Vec3 t_tilde(theta(kTx), theta(kTy), 1.0 - theta.segment<3>(kR3).dot(P_bar));
 
     const double det = R_tilde.determinant();
     if (std::abs(det) <= 0.0 || !std::isfinite(det)) {

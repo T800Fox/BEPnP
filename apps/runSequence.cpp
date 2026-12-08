@@ -56,19 +56,25 @@
 #include <vector>
 
 #include "bepnp/ba/EpipolarBundleAdjustment.hpp"
+
 #include "bepnp/core/bearings.hpp"
 #include "bepnp/core/frame.hpp"
 #include "bepnp/core/stereo_frame.hpp"
+
 #include "bepnp/eval/trajectory_metrics.hpp"
+
 #include "bepnp/io/calibration.hpp"
 #include "bepnp/io/pnp_stream_reader.hpp"
 #include "bepnp/io/sequence_folder.hpp"
 #include "bepnp/io/stereo_matches_reader.hpp"
+
 #include "bepnp/pipeline/keyframe_tracker.hpp"
 #include "bepnp/pipeline/odometry_trajectory.hpp"
+
 #include "bepnp/uncertainty_gv/BiasElimAbsolutePoseProblem.hpp"
 #include "bepnp/uncertainty_gv/NoisyStereoTriangulation.hpp"
 #include "bepnp/uncertainty_gv/WhitenedPoseRefinement.hpp"
+#include "bepnp/uncertainty_gv/L1AbsolutePose.hpp"
 #include "bepnp/uncertainty_gv/adapters/BiasElimAbsoluteAdapter.hpp"
 #include "bepnp/uncertainty_gv/adapters/NoisyStereoCentralRelativeAdapter.hpp"
 
@@ -516,59 +522,54 @@ class SequenceRun {
                   std::size_t& numTracked, std::size_t& numUsed) {
     // Id-aligned bearings for the three views, OV2 inliers only. `tb` owns
     // the vectors the adapters reference, so it must outlive them.
-    const bepnp::StereoTrackBearings tb =
-        bepnp::associateBearings(kf, frame, calib_);
+    const bepnp::StereoTrackBearings tb = bepnp::associateBearings(kf, frame, calib_);
     info = std::to_string(tb.size()) + " pts";
     numTracked = tb.size();
     numUsed = 0;
-    try {
-      const bepnp::NoisyStereoCentralRelativeAdapter noisyStereoAdapter(
-          tb.kfLeft, tb.kfRight, tb.cfLeft, calib_.t_l1_r1, calib_.R_l1_r1);
-      // pts[i] is landmark tb.pointIds[i], expressed in KF-left.
-      const auto pts =
-          bepnp::triangulation::triangulateAllWithCovariance(noisyStereoAdapter);
-      const bepnp::triangulation::PointsWithCovariances split =
-          bepnp::triangulation::splitPointsAndCovariances(pts);
-      bepnp::BiasElimAbsoluteAdapter adapter(tb.cfLeft, split.points,
-                                                   split.covariances);
-      adapter.runDepthFilter();
-      const bepnp::BiasElimPoseResult r =
-          bepnp::BiasElimAbsolutePoseProblem(adapter).solve();
-      rel = toHomogeneous(r);
-      numUsed = r.numCorrespondences;
-      ++numSolved_;
-      std::ostringstream os;
-      os << std::fixed << std::setprecision(2) << ", bias "
-         << r.biasRatioPercent << "%";
 
-      if (args_.refine) {
-        // OpenGV style: the refinement starts from the pose held by the adapter.
-        // NOTE: uses the same correspondences as the solve; pass the solve's
-        //       indices here once L1 trimming is ported.
-        adapter.setR(r.R_wc);
-        adapter.sett(r.t_wc);
-        const bepnp::WhitenedLMResult lm =
-            bepnp::absolute_pose::optimize_nonlinear_whitened(adapter, refineOpts_);
-        if (lm.accepted) {
-          rel = toHomogeneous(lm);
-          ++numRefined_;
-          os << ", LM " << std::setprecision(3) << lm.translationChange
-             << " m / " << lm.rotationChangeDeg << " deg";
-        } else {
-          // The frame keeps its BEPnP pose. Always reported, even --quiet.
-          ++numRefineRejected_;
-          os << ", LM rejected";
-          std::cout << "  LM frame " << frameId << " rejected: "
-                    << lm.rejectReason << "; keeping the BEPnP pose\n";
-        }
+    const bepnp::NoisyStereoCentralRelativeAdapter noisyStereoAdapter(
+        tb.kfLeft, tb.kfRight, tb.cfLeft, calib_.t_l1_r1, calib_.R_l1_r1);
+      
+    // pts[i] is landmark tb.pointIds[i], expressed in KF-left.
+    const auto pts = bepnp::triangulation::triangulateAllWithCovariance(noisyStereoAdapter);
+    const bepnp::triangulation::PointsWithCovariances split = bepnp::triangulation::splitPointsAndCovariances(pts);
+    bepnp::BiasElimAbsoluteAdapter adapter(tb.cfLeft, split.points, split.covariances);
+    adapter.runDepthFilter();
+
+    const std::vector<int> keep = bepnp::absolute_pose::trimByL1Fit(adapter); 
+
+    const bepnp::BiasElimPoseResult r = bepnp::BiasElimAbsolutePoseProblem(adapter).solve(keep);
+    rel = toHomogeneous(r);
+    numUsed = r.numCorrespondences;
+    ++numSolved_;
+    std::ostringstream os;
+    os << std::fixed << std::setprecision(2) << ", bias "
+        << r.biasRatioPercent << "%";
+
+    if (args_.refine) {
+      // OpenGV style: the refinement starts from the pose held by the adapter.
+      // NOTE: uses the same correspondences as the solve; pass the solve's
+      //       indices here once L1 trimming is ported.
+      adapter.setR(r.R_wc);
+      adapter.sett(r.t_wc);
+      const bepnp::WhitenedLMResult lm =
+          bepnp::absolute_pose::optimize_nonlinear_whitened(adapter, refineOpts_);
+      if (lm.accepted) {
+        rel = toHomogeneous(lm);
+        ++numRefined_;
+        os << ", LM " << std::setprecision(3) << lm.translationChange
+            << " m / " << lm.rotationChangeDeg << " deg";
+      } else {
+        // The frame keeps its BEPnP pose. Always reported, even --quiet.
+        ++numRefineRejected_;
+        os << ", LM rejected";
+        std::cout << "  LM frame " << frameId << " rejected: "
+                  << lm.rejectReason << "; keeping the BEPnP pose\n";
       }
-      info += os.str();
-      return true;
-    } catch (const std::exception& e) {
-      ++numFailed_;
-      info += ", solve skipped (" + std::string(e.what()) + ")";
-      return false;
     }
+    info += os.str();
+    return true;
+
   }
 
   /// Epipolar-line BA over the segment kf1 -> kf2 (Epipolar_BA_Multi), then

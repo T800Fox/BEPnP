@@ -15,7 +15,9 @@ add_executable(bepnp_tests
   test_trajectory_metrics.cpp
   test_odometry_trajectory.cpp
   test_epipolar_ba.cpp
-  test_sequence_folder.cpp)
+  test_sequence_folder.cpp
+  test_whitened_refinement.cpp
+  test_l1_absolute_pose.cpp)
  
 target_link_libraries(bepnp_tests
   PRIVATE bepnp GTest::gtest_main bepnp_warnings)
@@ -26,4 +28,3 @@ target_compile_definitions(bepnp_tests
  
 include(GoogleTest)
 gtest_discover_tests(bepnp_tests)
- 

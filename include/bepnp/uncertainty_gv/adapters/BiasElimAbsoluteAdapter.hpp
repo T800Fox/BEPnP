@@ -86,7 +86,7 @@ class BiasElimAbsoluteAdapter : public opengv::absolute_pose::CentralAbsoluteAda
         double _minDepth = 0.5;
         double _maxDepth = 100.0;
 
-        // 
+        // indexes accepted by disparity/depth filter
         std::vector<std::size_t> _active;
 
     protected:

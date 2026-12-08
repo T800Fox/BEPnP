@@ -13,10 +13,9 @@ namespace bepnp {
 
 namespace triangulation {
 
+/// @brief 3D Ca
 struct PointWithCovariance {
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-
-    // NOTE: should this also include the point identifier?
 
     // 3d point in wrt. KF-left
     opengv::point_t point = opengv::point_t::Zero();
