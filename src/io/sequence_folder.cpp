@@ -74,15 +74,12 @@ SequenceFolder resolve_sequence_folder(const std::string& folder) {
   const std::string nn = tag.substr(0, 2);  // "04"
 
   const auto pnp = find_file(dir, tag + "_pnp_stream.txt", "_pnp_stream.txt");
-  const auto stereo =
-      find_file(dir, tag + "_stereo_data.txt", "_stereo_data.txt");
+  const auto stereo = find_file(dir, tag + "_stereo_data.txt", "_stereo_data.txt");
   if (!pnp) {
-    throw std::invalid_argument("missing " + tag + "_pnp_stream.txt in " +
-                                out.folder);
+    throw std::invalid_argument("missing " + tag + "_pnp_stream.txt in " + out.folder);
   }
   if (!stereo) {
-    throw std::invalid_argument("missing " + tag + "_stereo_data.txt in " +
-                                out.folder);
+    throw std::invalid_argument("missing " + tag + "_stereo_data.txt in " + out.folder);
   }
   out.pnpStreamPath = *pnp;
   out.stereoDataPath = *stereo;

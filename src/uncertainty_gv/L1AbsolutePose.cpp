@@ -296,7 +296,6 @@ L1PnPResult L1Pnp(
     return out;
 }
 
-/// @brief Per Correspondance reproj. error given pose
 std::vector<double> reprojectionErrors(
     const opengv::absolute_pose::AbsoluteAdapterBase& adapter,
     const opengv::transformation_t& T_wc,
@@ -325,7 +324,6 @@ std::vector<double> reprojectionErrors(
     return err;
 }
 
-/// @brief Run L1 Norm PnP then carve out indexes that suit hypothesis w/ ratio
 std::vector<int> trimByL1Fit(
     const opengv::absolute_pose::AbsoluteAdapterBase& adapter,
     double ratio,

@@ -39,19 +39,26 @@ struct L1PnPResult {
     std::size_t numCorrespondances = 0;
 };
 
-// Solver: unweighted 2n x 11 linear system, L1 fit by IRLS (L1_norm_PnP + L1_norm_opt_lp)
+/// @brief Iterative PnP solver using L1 Norm for fit 
+/// @para unweighted 2n x 11 linear system, L1 fit by IRLS (L1_norm_PnP + L1_norm_opt_lp)
+/// @para 'Vibe-Transcribed' 
 L1PnPResult L1Pnp(
     const opengv::absolute_pose::AbsoluteAdapterBase& adapter,
     const std::vector<int>& indices,
     const L1Options& = {}
 );
 
+/// @brief Per Correspondance reproj. error given pose
+/// @para 'Vibe-Transcribed'
+/// @returns reprojection errors in index aligned vector 
 std::vector<double> reprojectionErrors(
     const opengv::absolute_pose::AbsoluteAdapterBase& adapter,
     const opengv::transformation_t& T_wc,
     const std::vector<int>& indices
 );
 
+/// @brief Run L1 Norm PnP then carve out indexes that suit hypothesis w/ ratio
+/// @para 'Vibe-Transcribed' 
 std::vector<int> trimByL1Fit(
     const opengv::absolute_pose::AbsoluteAdapterBase& adapter,
     double ratio = 0.1,
